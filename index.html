@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape Room - Bitácora de Construcción</title>
+    <style>
+        :root {
+            /* Paleta de colores adaptada a la Base de Construcción (Azul/Cian y Naranja) */
+            --bg-dark-space: #020712;
+            --panel-blue: #0b1a30;
+            --panel-hover: #122b47;
+            --c1-blue: #00a2ff;
+            --c-orange: #f97316;
+            --neon-glow: rgba(0, 162, 255, 0.4);
+            --text-white: #ffffff;
+            --text-cyan: #4bc5ff;
+            --text-muted: #64748b;
+            --c2-green: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark-space);
+            background-image: 
+                radial-gradient(circle at 100% 50%, rgba(0, 162, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 50% -20%, #031226 0%, transparent 70%);
+            color: var(--text-white);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 15px;
+            overflow: hidden;
+        }
+
+        /* Contenedor HUD Principal */
+        .hud-frame {
+            width: 100%;
+            max-width: 880px;
+            height: 560px;
+            background: rgba(11, 26, 48, 0.75);
+            border: 2px solid var(--c1-blue);
+            box-shadow: 0 0 25px var(--neon-glow), inset 0 0 15px rgba(0, 162, 255, 0.1);
+            padding: 25px 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            clip-path: polygon(25px 0%, calc(100% - 25px) 0%, 100% 25px, 100% calc(100% - 25px), calc(100% - 25px) 100%, 25px 100%, 0% calc(100% - 25px), 0% 25px);
+        }
+
+        .hud-frame::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 30px; right: 30px;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--text-cyan), transparent);
+        }
+
+        /* Cuadrícula técnica de fondo */
+        .tech-blueprint-grid {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 240, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.02) 1px, transparent 1px);
+            background-size: 20px 20px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Esquinas HUD */
+        .hud-corner {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 2px solid var(--text-cyan);
+            z-index: 1;
+        }
+        .top-left { top: 30px; left: 30px; border-right: none; border-bottom: none; }
+        .top-right { top: 30px; right: 30px; border-left: none; border-bottom: none; }
+        .bottom-left { bottom: 30px; left: 30px; border-right: none; border-top: none; }
+        .bottom-right { bottom: 30px; right: 30px; border-left: none; border-top: none; }
+
+        /* Encabezado */
+        .hud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(0, 162, 255, 0.2);
+            padding-bottom: 10px;
+            z-index: 2;
+        }
+
+        .hud-title {
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .hud-title .arrows {
+            color: var(--c-orange);
+            font-weight: bold;
+            letter-spacing: -2px;
+        }
+
+        .badge-code {
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: bold;
+            color: var(--text-white);
+            background: var(--panel-blue);
+            border: 1px solid var(--c1-blue);
+            padding: 4px 12px;
+            border-radius: 4px;
+        }
+
+        /* Barra de Progreso */
+        .progress-box {
+            width: 100%;
+            margin: 10px 0;
+            display: none;
+            z-index: 2;
+        }
+
+        .progress-lbl {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-cyan);
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+            font-weight: bold;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 162, 255, 0.2);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--c1-blue), var(--text-cyan));
+            box-shadow: 0 0 8px var(--text-cyan);
+            transition: width 0.3s ease;
+        }
+
+        /* Gestión de Pantallas */
+        .screen {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            flex-grow: 1;
+            z-index: 2;
+        }
+
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .welcome-center {
+            text-align: center;
+            max-width: 740px;
+            margin: 0 auto;
+        }
+
+        .welcome-center h2 {
+            font-size: 16px;
+            color: var(--text-cyan);
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .welcome-center p {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #cbd5e1;
+            margin-bottom: 11px;
+        }
+
+        .aura-hud-card {
+            background: rgba(0, 162, 255, 0.02);
+            border: 1px dashed var(--c1-blue);
+            border-radius: 6px;
+            padding: 12px 16px;
+            text-align: left;
+            margin-top: 10px;
+        }
+
+        .aura-hud-card strong {
+            color: var(--text-cyan);
+            font-size: 11px;
+            display: block;
+            margin-bottom: 3px;
+            letter-spacing: 0.5px;
+        }
+
+        .aura-hud-card p {
+            font-size: 13px;
+            font-style: italic;
+            color: #94a3b8;
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        /* Estructuras de Contenido */
+        .step-panel {
+            max-width: 760px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .label-sub-step {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--c-orange);
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+
+        .step-text {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #cbd5e1;
+            margin-bottom: 14px;
+        }
+
+        /* Modulo de Comparación Visual */
+        .comparison-container-hud {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 10px 0;
+        }
+
+        @media (max-width: 640px) {
+            .comparison-container-hud { grid-template-columns: 1fr; }
+            .grid-list-hud { grid-template-columns: 1fr !important; }
+            .hud-frame { height: auto; min-height: 540px; clip-path: none; border-radius: 12px; }
+        }
+
+        .comp-card-hud {
+            background: rgba(11, 26, 48, 0.4);
+            border: 1px solid rgba(0, 162, 255, 0.15);
+            border-radius: 6px;
+            padding: 12px 16px;
+        }
+
+        .comp-card-hud.right-side {
+            border-color: rgba(249, 115, 22, 0.3);
+        }
+
+        .comp-card-hud h4 {
+            font-size: 13px;
+            text-transform: uppercase;
+            color: var(--text-cyan);
+            margin-bottom: 4px;
+        }
+
+        .comp-card-hud p {
+            font-size: 12.5px;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+
+        /* Requerimientos y listas */
+        .grid-list-hud {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .item-list-hud {
+            background: rgba(2, 7, 18, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12.5px;
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .item-list-hud::before {
+            content: '▪';
+            color: var(--c-orange);
+        }
+
+        /* Bloque de código de simulación de bitácora */
+        .bitacora-template-box {
+            background: #040914;
+            border: 1px solid rgba(0, 162, 255, 0.2);
+            border-radius: 6px;
+            padding: 14px;
+            font-family: monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            color: #94a3b8;
+            margin: 10px 0;
+        }
+
+        .bitacora-template-box span {
+            color: #ffffff;
+            border-bottom: 1px dashed var(--text-cyan);
+            padding: 0 8px;
+        }
+
+        .highlight-phrase-hud {
+            font-size: 13.5px;
+            font-weight: bold;
+            color: var(--c-orange);
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        /* Checklist HUD */
+        .checklist-grid-hud {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .check-item-hud {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(0, 162, 255, 0.15);
+            border-radius: 4px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #cbd5e1;
+        }
+
+        .checkbox-ui {
+            width: 12px;
+            height: 12px;
+            border: 1px solid var(--c1-blue);
+            border-radius: 2px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        /* Footer Operativo */
+        .footer-hud {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            border-top: 1px solid rgba(0, 162, 255, 0.2);
+            padding-top: 12px;
+            margin-top: 5px;
+            z-index: 2;
+        }
+
+        .btn-action-hud {
+            background: var(--c1-blue);
+            color: #ffffff;
+            border: none;
+            padding: 12px 35px;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 0 10px var(--neon-glow);
+            transition: all 0.2s;
+        }
+
+        .btn-action-hud:hover {
+            background: var(--text-cyan);
+            box-shadow: 0 0 15px var(--text-cyan);
+        }
+
+        /* Caja informativa final limpia y entendible */
+        .instruction-clear-box {
+            background: rgba(0, 162, 255, 0.03);
+            border: 1px solid rgba(0, 162, 255, 0.2);
+            border-radius: 6px;
+            padding: 15px;
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: #ffffff;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hud-frame">
+        <div class="tech-blueprint-grid"></div>
+        <div class="hud-corner top-left"></div>
+        <div class="hud-corner top-right"></div>
+        <div class="hud-corner bottom-left"></div>
+        <div class="hud-corner bottom-right"></div>
+
+        <div class="hud-header">
+            <div class="hud-title">
+                <span class="arrows">&gt;&gt;&gt;</span> <span>BITÁCORA DE CONSTRUCCIÓN</span>
+            </div>
+            <div class="badge-code">RCL-BITÁCORA</div>
+        </div>
+
+        <div class="progress-box" id="progress-hud-area">
+            <div class="progress-lbl" id="progress-hud-lbl">Paso 1 de 5</div>
+            <div class="progress-track">
+                <div class="progress-bar-fill" id="progress-hud-fill"></div>
+            </div>
+        </div>
+
+        <div id="screen-welcome" class="screen active">
+            <div class="welcome-center">
+                <h2>Del diseño inicial al prototipo real</h2>
+                <p>
+                    Ya no estamos en la fase de imaginar. Ahora la tripulación debe construir el prototipo físico del cohete y registrar qué ocurrió durante el proceso.
+                </p>
+                <p>
+                    La bitácora será la evidencia oficial para comparar el diseño inicial con la versión final construida.
+                </p>
+                <div class="aura-hud-card">
+                    <strong>▲ TRANSMISIÓN ENTRANTE // IA AURA:</strong>
+                    <p>“Tripulación, construir también es investigar. Cada corte, ajuste, cambio o decisión debe quedar registrado. Lo que no se registra, no se puede mejorar.”</p>
+                </div>
+            </div>
+            <div class="footer-hud">
+                <button class="btn-action-hud" onclick="startLogGuide()">Iniciar guía de bitácora</button>
+            </div>
+        </div>
+
+        <div id="step-screen-0" class="screen">
+            <div class="step-panel">
+                <div class="label-sub-step">Paso 1: Comparación visual</div>
+                <p class="step-text">En la cartulina o en la bitácora, ubiquen el diseño inicial del cohete. Al lado de ese diseño, deberán dibujar la versión final construida. Deben quedar dos dibujos comparables:</p>
+                
+                <div class="comparison-container-hud">
+                    <div class="comp-card-hud">
+                        <h4>Diseño inicial</h4>
+                        <p>Así imaginamos el cohete antes de construir.</p>
+                    </div>
+                    <div class="comp-card-hud right-side">
+                        <h4>Prototipo final</h4>
+                        <p>Así quedó realmente después de construir.</p>
+                    </div>
+                </div>
+
+                <p class="step-text" style="font-size: 13px; margin-bottom: 8px;">Asegúrense de contrastar técnicamente los siguientes parámetros:</p>
+                <div class="grid-list-hud" style="grid-template-columns: repeat(4, 1fr);">
+                    <div class="item-list-hud">Forma de la punta</div>
+                    <div class="item-list-hud">Número de aletas</div>
+                    <div class="item-list-hud">Tamaño de aletas</div>
+                    <div class="item-list-hud">Ubicación de aletas</div>
+                    <div class="item-list-hud">Identidad visual</div>
+                    <div class="item-list-hud">Materiales usados</div>
+                    <div class="item-list-hud">Partes estables</div>
+                    <div class="item-list-hud">Partes ajustadas</div>
+                </div>
+                <p class="support-msg-hud" style="text-align: left; font-size: 12px; margin-top: 5px;">💡 No importa si el prototipo final no queda idéntico al diseño inicial. Lo importante es poder explicar qué cambió y por qué cambió.</p>
+            </div>
+            <div class="footer-hud">
+                <button class="btn-action-hud" onclick="nextLogStep()">Continuar</button>
+            </div>
+        </div>
+
+        <div id="step-screen-1" class="screen">
+            <div class="step-panel">
+                <div class="label-sub-step">Paso 2: Registro de construcción</div>
+                <p class="step-text">Mientras construyen el prototipo, registren en la bitácora física el desarrollo del taller mediante estas cuestiones operativas:</p>
+                
+                <div class="grid-list-hud">
+                    <div class="item-list-hud">¿Qué parte construimos primero?</div>
+                    <div class="item-list-hud">¿Qué materiales usamos?</div>
+                    <div class="item-list-hud">¿Quién midió? y ¿Quién cortó?</div>
+                    <div class="item-list-hud">¿QuiénClub ensambló? y ¿Quién registró?</div>
+                    <div class="item-list-hud" style="grid-column: span 2;">¿Qué dificultad apareció durante la construcción y cómo la resolvimos?</div>
+                </div>
+
+                <div class="aura-hud-card" style="margin-top: 15px;">
+                    <p>“Un buen registro no dice solo 'construimos el cohete'. Debe explicar cómo lo construyeron y qué decisiones tomaron.”</p>
+                </div>
+            </div>
+            <div class="footer-hud">
+                <button class="btn-action-hud" onclick="nextLogStep()">Continuar</button>
+            </div>
+        </div>
+
+        <div id="step-screen-2" class="screen">
+            <div class="step-panel">
+                <div class="label-sub-step">Paso 3: Cambios frente al diseño inicial</div>
+                <p class="step-text">Si algo cambió entre el diseño soñado y el prototipo construido, la tripulación debe estructurar y registrar la variación bajo la siguiente plantilla:</p>
+                
+                <div class="bitacora-template-box">
+                    ▪ Cambiamos <span>__________________________</span>.<br>
+                    ▪ Lo cambiamos porque <span>__________________________</span>.<br>
+                    ▪ Este cambio puede mejorar <span>__________________________</span>.<br>
+                    ▪ Este cambio puede afectar <span>__________________________</span>.<br>
+                    ▪ Decidimos mantener <span>__________________________</span> del diseño inicial.
+                </div>
+
+                <div class="highlight-phrase-hud">“Cambiar el diseño no es fallar. Fallar es cambiar sin saber por qué.”</div>
+            </div>
+            <div class="footer-hud">
+                <button class="btn-action-hud" onclick="nextLogStep()">Continuar</button>
+            </div>
+        </div>
+
+        <div id="step-screen-3" class="screen">
+            <div class="step-panel">
+                <div class="label-sub-step">Paso 4: Evidencias del proceso</div>
+                <p class="step-text">Para validar la trazabilidad de la manufactura aeroespacial, asegúrense de recopilar los siguientes registros visuales y técnicos:</p>
+                
+                <div class="grid-list-hud">
+                    <div class="item-list-hud">Dibujo del diseño inicial.</div>
+                    <div class="item-list-hud">Dibujo del prototipo final al lado.</div>
+                    <div class="item-list-hud">Foto del prototipo en construcción.</div>
+                    <div class="item-list-hud">Foto del prototipo terminado.</div>
+                    <div class="item-list-hud">Lista de materiales usados.</div>
+                    <div class="item-list-hud">Registro de ajustes realizados.</div>
+                    <div class="item-list-hud" style="grid-column: span 2;">Observaciones analíticas del equipo de trabajo.</div>
+                </div>
+
+                <p class="support-msg-hud" style="text-align: center; margin-top: 12px;">💡 Las evidencias permiten contar la historia del prototipo: cómo empezó, cómo cambió y cómo llegó a su versión final.</p>
+            </div>
+            <div class="footer-hud">
+                <button class="btn-action-hud" onclick="nextLogStep()">Continuar</button>
+            </div>
+        </div>
+
+        <div id="step-screen-4" class="screen">
+            <div class="step-panel">
+                <div class="label-sub-step">Paso 5: Checklist antes de avanzar</div>
+                <p class="step-text">Antes de dar por terminada la manufactura y pasar a la fase de lanzamiento y análisis, verifiquen la integridad de los datos:</p>
+                
+                <div class="checklist-grid-hud">
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Diseño inicial visible.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Prototipo final dibujado al lado.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Lista de materiales usados.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Registro de roles operativos.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Cambios frente al diseño inicial.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Razones técnicas de los cambios.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Dificultades encontradas.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Soluciones aplicadas.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Evidencia fotográfica compilada.</div>
+                    <div class="check-item-hud"><span class="checkbox-ui"></span> Observaciones de construcción.</div>
+                </div>
+
+                <p class="support-msg-hud" style="color: var(--c-orange); font-weight: bold; margin-top: 10px;">⚠️ Si la bitácora está incompleta, el equipo no podrá comparar bien su diseño con el resultado final.</p>
+            </div>
+            <div class="footer-hud">
+                <button class="btn-action-hud" onclick="finishLogGuide()">Finalizar guía</button>
+            </div>
+        </div>
+
+        <div id="screen-complete" class="screen">
+            <div class="welcome-center" style="max-width: 100%; margin-bottom: auto; padding-top: 10px;">
+                <h2 style="color: var(--text-cyan); font-size: 18px; margin-bottom: 4px;">📝 REGISTRO DE CONSTRUCCIÓN COMPLETADO</h2>
+                <p style="font-size: 13.5px; margin-bottom: 14px; color: #94a3b8;">La tripulación ya sabe qué debe quedar en la bitácora durante la construcción del prototipo.</p>
+                
+                <div class="end-game-grid">
+                    <div class="end-panel-box">
+                        <h3>📐 Criterio de Control de Misión</h3>
+                        <p class="highlight-phrase-hud" style="text-align: left; margin: 4px 0; font-size: 13px; color: #ffffff;">
+                            Al lado del diseño inicial debe aparecer el dibujo del prototipo final construido.
+                        </p>
+                        <p style="margin-top: 6px; font-size: 12px; color: #94a3b8;">Esta comparación será clave en la fase de Lanzamiento y análisis, porque permitirás explicar qué se mantuvo, qué cambió y qué aprendió la tripulación.</p>
+                    </div>
+                    <div class="end-panel-box">
+                        <h3>📂 Evidencia Estructurada Requerida</h3>
+                        <ul style="list-style: none; padding-left: 0;">
+                            <li>▪ Diseño inicial de referencia.</li>
+                            <li>▪ Dibujo a escala del prototipo final.</li>
+                            <li>▪ Bitácora de cambios y razones justificadas.</li>
+                            <li>▪ Archivo de fotos del proceso técnico.</li>
+                            <li>▪ Observaciones de desempeño del equipo.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="instruction-clear-box" style="margin-top: 10px;">
+                    🎯 <strong>¡Guía de bitácora completada!</strong> Los criterios de registro ya están claros para todo el equipo.<br><br>
+                    🚀 <strong>Próximo paso:</strong> Continúen con la construcción física de su cohete en la mesa de trabajo y recuerden anotar detalladamente cada cambio o decisión importante en su bitácora de papel.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStepIdx = 0;
+        const totalSteps = 5;
+
+        function startLogGuide() {
+            document.getElementById('screen-welcome').classList.remove('active');
+            document.getElementById('screen-welcome').style.display = 'none';
+            
+            document.getElementById('progress-hud-area').style.display = 'block';
+            showLogStep(0);
+        }
+
+        function showLogStep(stepIdx) {
+            currentStepIdx = stepIdx;
+            document.getElementById('progress-hud-lbl').innerText = `Paso ${stepIdx + 1} de ${totalSteps}`;
+            
+            const fillElement = document.getElementById('progress-hud-fill');
+            const percent = ((stepIdx + 1) / totalSteps) * 100;
+            fillElement.style.width = `${percent}%`;
+
+            document.getElementById(`step-screen-${stepIdx}`).classList.add('active');
+        }
+
+        function nextLogStep() {
+            document.getElementById(`step-screen-${currentStepIdx}`).classList.remove('active');
+            let nextIndex = currentStepIdx + 1;
+
+            if (nextIndex < totalSteps) {
+                showLogStep(nextIndex);
+            }
+        }
+
+        function finishLogGuide() {
+            document.getElementById(`step-screen-${currentStepIdx}`).classList.remove('active');
+            document.getElementById('progress-hud-area').style.display = 'none';
+            document.getElementById('screen-complete').classList.add('active');
+        }
+    </script>
+</body>
+</html>
